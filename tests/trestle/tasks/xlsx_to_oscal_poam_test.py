@@ -288,6 +288,24 @@ def test_builder_create_poam_item():
     assert len(item.props) == 3  # poam-id + 2 control-ids
 
 
+def test_builder_numeric_cells():
+    """Test that an ID or a name that Excel stores as a number is converted to text."""
+    builder = PoamBuilder('2024-01-15T10:00:00+00:00', PoamValidator())
+    row_data = {'POAM ID': 101, 'Weakness Name': 2024, 'Weakness Description': 'Test', 'Controls': 'AC-1'}
+
+    item = builder.create_poam_item(101, row_data)
+    assert item.title == '2024'
+    assert item.props is not None
+    assert item.props[0].name == 'poam-id'
+    assert item.props[0].value == '101'
+    # the same ID stored as text gives the same object
+    assert item.uuid == builder.create_poam_item('101', row_data).uuid
+
+    helper = PoamXlsxHelper()
+    assert 'Weakness detected: 2024' in builder.create_observation(101, row_data, helper).description
+    assert builder.create_risk(101, row_data, helper).title == '2024'
+
+
 def test_builder_create_observation():
     """Test creating Observation."""
     validator = PoamValidator()

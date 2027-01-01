@@ -50,9 +50,9 @@ from trestle.tasks.base_task import TaskBase, TaskOutcome
 logger = logging.getLogger(__name__)
 
 
-def _safe_strip(value: Optional[str]) -> str:
-    """Return stripped value or empty string if value is None/empty."""
-    return value.strip() if value else ''
+def _safe_strip(value: Any) -> str:
+    """Return value as stripped text or empty string if value is None/empty. Excel cells can hold numbers."""
+    return str(value).strip() if value else ''
 
 
 class UUIDManager:
