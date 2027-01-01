@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - develop
+      - 'check/**'
 permissions: read-all
 jobs:
   set-versions:
@@ -232,7 +233,7 @@ jobs:
         path: coverage.xml
 
   sonar:
-    if: ${{ (github.event.pull_request.base.repo.url == github.event.pull_request.head.repo.url && github.triggering_actor != 'dependabot[bot]' ) }}
+    if: false  # needs the project's own tokens
     runs-on: ubuntu-latest
     needs: [ test, set-versions]
     steps:
@@ -282,7 +283,7 @@ jobs:
        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   snyk:
-    if: ${{ (github.event.pull_request.base.repo.url == github.event.pull_request.head.repo.url && github.triggering_actor != 'dependabot[bot]' ) }}
+    if: false  # needs the project's own tokens
     runs-on: ubuntu-latest
     needs: [ set-versions ]
     steps:
@@ -308,3 +309,23 @@ jobs:
       - uses: ./.github/actions/snyk-test
         with:
           token: ${{ secrets.SNYK_TOKEN }}
+
+  new-tests-on-old-code:
+    needs: set-versions
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        submodules: true
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ needs.set-versions.outputs.max }}
+    - name: Install hatch
+      run: pip install hatch "virtualenv>=21"
+    - name: Run the changed tests without the fix, failures are expected
+      run: |
+        git checkout ebd4da3f4758b74f4536c2b6e176a2740c573cf1 -- trestle/tasks/xlsx_to_oscal_poam.py
+        if hatch test -py ${{ needs.set-versions.outputs.max }} tests/trestle/tasks/xlsx_to_oscal_poam_test.py; then
+          echo "::error::the new tests pass without the fix"; exit 1
+        fi
