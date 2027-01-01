@@ -174,6 +174,36 @@ def test_validator_invalid_risk_rating():
     assert 'Invalid Original Risk Rating' in errors[0]
 
 
+def test_validator_ignores_case_of_listed_values():
+    """Test that risk ratings and yes/no/pending values are valid in any case."""
+    validator = PoamValidator(validate_mode='on')
+    row_data = {
+        'POAM ID': 'P001',
+        'Weakness Name': 'Test',
+        'Weakness Description': 'Test',
+        'Controls': 'AC-1',
+        'Original Risk Rating': 'HIGH',
+        'Adjusted Risk Rating': 'n/a',
+        'Risk Adjustment': 'pending',
+        'False Positive': 'NO',
+        'Operational Requirement': 'yes',
+    }
+
+    assert validator.validate_row(6, row_data) == []
+
+    # the values are stored as documented
+    builder = PoamBuilder('2024-01-15T10:00:00+00:00', validator)
+    risk = builder.create_risk('P001', row_data, PoamXlsxHelper())
+    assert risk.props is not None
+    assert {prop.name: prop.value for prop in risk.props} == {
+        'original-risk-rating': 'High',
+        'adjusted-risk-rating': 'N/A',
+        'risk-adjustment': 'Pending',
+        'false-positive': 'No',
+        'operational-requirement': 'Yes',
+    }
+
+
 # PoamXlsxHelper Tests
 
 
@@ -647,6 +677,7 @@ def test_validator_invalid_yes_no_pending():
     errors = validator.validate_row(1, row_data)
     assert len(errors) > 0
     assert 'Invalid Risk Adjustment' in errors[0]
+    assert 'Yes, No, Pending' in errors[0]
 
 
 def test_validator_log_validation_results_with_errors():

@@ -110,6 +110,24 @@ class PoamValidator:
         self.errors: List[str] = []
         self.warnings: List[str] = []
 
+    @staticmethod
+    def canonical_value(value: Any, valid_values: List[str]) -> Any:
+        """
+        Return the spelling of a valid value, ignoring case.
+
+        Args:
+            value: Cell value
+            valid_values: Valid values in the spelling to store
+
+        Returns:
+            The matching valid value, or the unchanged cell value if none matches
+        """
+        if isinstance(value, str):
+            for valid_value in valid_values:
+                if value.strip().lower() == valid_value.lower():
+                    return valid_value
+        return value
+
     def validate_row(self, row_num: int, row_data: Dict[str, Any]) -> List[str]:
         """
         Validate a single row of data.
@@ -136,7 +154,7 @@ class PoamValidator:
         # Risk rating validation
         for rating_field in ['Original Risk Rating', 'Adjusted Risk Rating']:
             value = row_data.get(rating_field, '')
-            if value and value not in self.VALID_RISK_RATINGS:
+            if value and self.canonical_value(value, self.VALID_RISK_RATINGS) not in self.VALID_RISK_RATINGS:
                 errors.append(
                     f'Row {row_num}: Invalid {rating_field}: "{value}". '
                     f'Must be one of: {", ".join(self.VALID_RISK_RATINGS)}'
@@ -145,10 +163,10 @@ class PoamValidator:
         # Yes/No/Pending field validation
         for field in ['Risk Adjustment', 'False Positive', 'Operational Requirement']:
             value = row_data.get(field, '')
-            if value and value not in self.VALID_YES_NO_PENDING:
+            if value and self.canonical_value(value, self.VALID_YES_NO_PENDING) not in self.VALID_YES_NO_PENDING:
                 errors.append(
                     f'Row {row_num}: Invalid {field}: "{value}". '
-                    f'Must be one of: {", ".join(self.VALID_YES_NO_PENDING[:-1])}'
+                    f'Must be one of: {", ".join(self.VALID_YES_NO_PENDING)}'
                 )
 
         self.errors.extend(errors)
@@ -666,12 +684,17 @@ class PoamBuilder:
                 # Non-string value, convert to string
                 props.append(Property(name=name, value=str(value), uuid=None, ns=None, **{'class': None}, group=None))
 
-        # Risk ratings as properties
-        add_property_if_valid('original-risk-rating', row_data.get(PoamXlsxHelper.ORIGINAL_RISK_RATING))
-        add_property_if_valid('adjusted-risk-rating', row_data.get(PoamXlsxHelper.ADJUSTED_RISK_RATING))
-        add_property_if_valid('risk-adjustment', row_data.get(PoamXlsxHelper.RISK_ADJUSTMENT))
-        add_property_if_valid('false-positive', row_data.get(PoamXlsxHelper.FALSE_POSITIVE))
-        add_property_if_valid('operational-requirement', row_data.get(PoamXlsxHelper.OPERATIONAL_REQUIREMENT))
+        # Risk ratings and yes/no/pending fields as properties, in their documented spelling
+        ratings = PoamValidator.VALID_RISK_RATINGS
+        yes_no_pending = PoamValidator.VALID_YES_NO_PENDING
+        for name, column, valid_values in [
+            ('original-risk-rating', PoamXlsxHelper.ORIGINAL_RISK_RATING, ratings),
+            ('adjusted-risk-rating', PoamXlsxHelper.ADJUSTED_RISK_RATING, ratings),
+            ('risk-adjustment', PoamXlsxHelper.RISK_ADJUSTMENT, yes_no_pending),
+            ('false-positive', PoamXlsxHelper.FALSE_POSITIVE, yes_no_pending),
+            ('operational-requirement', PoamXlsxHelper.OPERATIONAL_REQUIREMENT, yes_no_pending),
+        ]:
+            add_property_if_valid(name, PoamValidator.canonical_value(row_data.get(column), valid_values))
         add_property_if_valid('deviation-rationale', row_data.get(PoamXlsxHelper.DEVIATION_RATIONALE))
 
         # Deadline is optional
