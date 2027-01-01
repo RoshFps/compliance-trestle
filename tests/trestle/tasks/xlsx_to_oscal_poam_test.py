@@ -103,6 +103,16 @@ def test_validator_parse_controls_mixed_case():
     assert result == ['AC-1', 'SC-7(5)']
 
 
+def test_validator_parse_controls_enhancement_with_space():
+    """Test that an enhancement written with a space is not reduced to its base control."""
+    validator = PoamValidator()
+
+    assert validator.parse_controls('AC-2 (1)') == ['AC-2(1)']
+    assert validator.parse_controls('AC-02 (01)') == ['AC-02(01)']
+    assert validator.parse_controls('AC-2 (1), AC-2 (3) SI-2, sc-7  (5)') == ['AC-2(1)', 'AC-2(3)', 'SI-2', 'SC-7(5)']
+    assert validator.parse_controls('AC-2\n(1)') == ['AC-2(1)']
+
+
 def test_validator_parse_controls_invalid():
     """Test parsing invalid control format."""
     validator = PoamValidator()

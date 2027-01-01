@@ -159,7 +159,7 @@ class PoamValidator:
         Parse and validate control IDs.
 
         Args:
-            controls_str: Comma/space-separated control IDs like "AC-1, AC-2, SC-7(5)"
+            controls_str: Comma/space-separated control IDs like "AC-1, AC-2, SC-7(5)" or "SC-7 (5)"
 
         Returns:
             List of validated control IDs
@@ -167,8 +167,12 @@ class PoamValidator:
         if not controls_str:
             return []
 
+        # FedRAMP writes an enhancement with a space, "SC-7 (5)". Join the two parts first, because
+        # splitting on the space would leave the base control SC-7.
+        joined = re.sub(r'(?<=\d)\s+(?=\(\d+\)(?!\s*\())', '', controls_str.strip())
+
         # Split by comma and/or space
-        controls = re.split(r'[,\s]+', controls_str.strip())
+        controls = re.split(r'[,\s]+', joined)
 
         validated = []
         for ctrl in controls:

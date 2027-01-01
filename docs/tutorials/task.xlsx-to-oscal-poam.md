@@ -151,6 +151,7 @@ Control IDs must follow the pattern: `XX-N` or `XX-N(N)`
 
 - `AC-1` (Access Control family, control 1)
 - `SC-7(5)` (System and Communications Protection family, control 7, enhancement 5)
+- `SC-7 (5)` (same enhancement with a space, stored as `SC-7(5)`)
 - `AU-2, AU-3, AU-12` (Multiple controls, comma-separated)
 
 **Invalid examples**:
